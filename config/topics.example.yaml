@@ -1,0 +1,58 @@
+# Example topics config. Copy to config/topics.yaml (or point TOPICS_CONFIG_PATH elsewhere)
+# and replace chat_id / thread_id with your own group.
+#
+# Allowlist: the bot only sees topics listed here. Updates from any other topic
+# (for example, client project topics) are dropped before ingest.
+#
+# threads – thread_id of each topic in the chat: the number from a topic link
+#   t.me/c/<chat>/<thread_id>; chat_id = -100<chat>. General has no thread_id – always null.
+# key – stable identifier used by the classifier and /move. The bot keeps names in sync with
+#   Telegram, so renaming a topic breaks nothing. `name` is only used when the topic is created.
+# description – what belongs in the topic; the classifier reads it, so be specific.
+# llm_excluded: true – texts from this topic are never sent to the LLM.
+# timezone – IANA zone of the chat, used for people who did not set their own with /tz.
+#   Defaults to Europe/Kyiv; an invalid zone stops the bot at startup.
+# The weekly summary goes to the topic named by env SUMMARY_TOPIC_KEY (default: plans).
+
+topics:
+  - key: general
+    name: General
+    llm_excluded: false
+    description: >-
+      Загальні розмови команди, організаційні дрібниці, привітання і все, що не підходить до
+      інших топіків. Запасний топік: сюди бот нічого не переносить.
+    is_general: true
+  - key: sales
+    name: Продажі
+    llm_excluded: false
+    description: >-
+      Ліди, нові клієнти, перемовини, ціни й рейти, комерційні пропозиції, листування з
+      потенційними замовниками і партнерами.
+  - key: people
+    name: Люди й договори
+    llm_excluded: false
+    description: >-
+      Найм, кандидати, команда й підрядники, договори, NDA, інвойси й оплати людям, юридичні
+      й бухгалтерські питання.
+  - key: marketing
+    name: Маркетинг
+    llm_excluded: false
+    description: >-
+      Сайт, соцмережі, пости й кейси, брендинг, контент, конференції та івенти.
+  - key: plans
+    name: Плани й звіти
+    llm_excluded: false
+    description: >-
+      Плани на тиждень і місяць, цілі, підсумки, звіти, метрики, стратегія компанії й
+      ретроспективи.
+
+chats:
+  - chat_id: -1009876543210
+    title: Example Team
+    timezone: Europe/Kyiv
+    threads:
+      general: null
+      sales: 2
+      people: 3
+      marketing: 4
+      plans: 5

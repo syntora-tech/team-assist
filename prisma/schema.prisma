@@ -1,0 +1,324 @@
+// Data model: see "Data model" in docs/architecture.md.
+// Час – timestamptz в UTC, ідентифікатори Telegram – bigint.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MoveSuggestionStatus {
+  skipped
+  pending
+  moving
+  moved
+  dismissed
+  expired
+  failed
+
+  @@map("move_suggestion_status")
+}
+
+enum ReminderStatus {
+  proposed
+  // Чекаємо згоди другого учасника на синк чи обіцянку (T19.2); бот нічого не пише.
+  awaiting
+  scheduled
+  sent
+  done
+  cancelled
+
+  @@map("reminder_status")
+}
+
+// T23: куди доставляти нагадування, де людина виконавець.
+enum DeliveryChannel {
+  topic
+  dm
+
+  @@map("delivery_channel")
+}
+
+enum ReminderOrigin {
+  command
+  auto
+
+  @@map("reminder_origin")
+}
+
+// Повторювані нагадування (T25): щотижня в день тижня або щомісяця в число.
+enum RecurrenceKind {
+  weekly
+  monthly
+
+  @@map("recurrence_kind")
+}
+
+enum MessageSource {
+  live
+  import
+
+  @@map("message_source")
+}
+
+enum LlmPurpose {
+  classify
+  parse_reminder
+  commitment
+  ask
+  draft
+
+  @@map("llm_purpose")
+}
+
+model Chat {
+  id             BigInt    @id
+  title          String?
+  isAllowed      Boolean   @default(true) @map("is_allowed")
+  paused         Boolean   @default(false)
+  // IANA-зона чату з config/topics.yaml: дефолт для учасників без /tz (T19).
+  timezone       String    @default("Europe/Kyiv")
+  // Коли бот написав вступ у General (T20.1): один раз на чат, null – ще не писав.
+  introSentAt    DateTime? @map("intro_sent_at") @db.Timestamptz
+  // Тижневий підсумок у «Плани й звіти» (T26): вимикає /bot summary off.
+  summaryEnabled Boolean   @default(true) @map("summary_enabled")
+  // Понеділок 00:00 у зоні чату того тижня, за який підсумок уже оброблено; null – ще жодного.
+  summaryWeek    DateTime? @map("summary_week") @db.Timestamptz
+
+  topics          Topic[]
+  messages        Message[]
+  moveSuggestions MoveSuggestion[]
+  reminders       Reminder[]
+  reminderSeries  ReminderSeries[]
+  greetings       ChatGreeting[]
+  announcements   ChatAnnouncement[]
+
+  @@map("chats")
+}
+
+model Topic {
+  id          Int     @id @default(autoincrement())
+  chatId      BigInt  @map("chat_id")
+  // null – General.
+  threadId    BigInt? @map("thread_id")
+  key         String
+  name        String
+  description String
+  llmExcluded Boolean @default(false) @map("llm_excluded")
+  isGeneral   Boolean @default(false) @map("is_general")
+
+  chat                 Chat             @relation(fields: [chatId], references: [id])
+  predictedSuggestions MoveSuggestion[] @relation("predicted_topic")
+  targetSuggestions    MoveSuggestion[] @relation("target_topic")
+
+  @@unique([chatId, key])
+  @@unique([chatId, threadId])
+  @@map("topics")
+}
+
+model User {
+  tgId           BigInt          @id @map("tg_id")
+  username       String?
+  displayName    String?         @map("display_name")
+  // first_name з Telegram: за ним автодетект знаходить виконавця, названого на ім'я (T19).
+  firstName      String?         @map("first_name")
+  // IANA-зона, задається /tz.
+  timezone       String?
+  isAdmin        Boolean         @default(false) @map("is_admin")
+  adminCheckedAt DateTime?       @map("admin_checked_at") @db.Timestamptz
+  // T23: /delivery dm|topic; позначка «писав /start у приваті» (скидається, коли DM не дійшов,
+  // 403) і одноразова підказка про /start у топіку.
+  delivery       DeliveryChannel @default(topic)
+  dmStartedAt    DateTime?       @map("dm_started_at") @db.Timestamptz
+  dmHintShownAt  DateTime?       @map("dm_hint_shown_at") @db.Timestamptz
+  // T24: ранковий дайджест (/digest on|off) і локальна дата останнього надісланого – щоб
+  // рестарт чи повтор job не дублював дайджест.
+  digest         Boolean         @default(false)
+  digestSentOn   DateTime?       @map("digest_sent_on") @db.Date
+
+  chatMembers ChatMember[]
+
+  @@map("users")
+}
+
+model Message {
+  chatId           BigInt        @map("chat_id")
+  messageId        BigInt        @map("message_id")
+  // null – General (is_topic_message false).
+  threadId         BigInt?       @map("thread_id")
+  fromId           BigInt?       @map("from_id")
+  sentAt           DateTime      @map("sent_at") @db.Timestamptz
+  // Текст чиститься після MESSAGE_RETENTION_DAYS, метадані лишаються.
+  text             String?
+  replyToMessageId BigInt?       @map("reply_to_message_id")
+  mediaGroupId     String?       @map("media_group_id")
+  hasMedia         Boolean       @default(false) @map("has_media")
+  source           MessageSource @default(live)
+  deletedAt        DateTime?     @map("deleted_at") @db.Timestamptz
+
+  chat Chat @relation(fields: [chatId], references: [id])
+
+  @@id([chatId, messageId])
+  @@index([chatId, threadId, sentAt])
+  @@index([chatId, replyToMessageId])
+  @@map("messages")
+}
+
+model MoveSuggestion {
+  id               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chatId           BigInt               @map("chat_id")
+  sourceThreadId   BigInt?              @map("source_thread_id")
+  messageIds       BigInt[]             @map("message_ids")
+  authorId         BigInt               @map("author_id")
+  predictedTopicId Int?                 @map("predicted_topic_id")
+  confidence       Float?
+  reason           String?
+  botMessageId     BigInt?              @map("bot_message_id")
+  status           MoveSuggestionStatus
+  actedBy          BigInt?              @map("acted_by")
+  targetTopicId    Int?                 @map("target_topic_id")
+  error            String?
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  // null для skipped: таку пропозицію не показують, тож і строку немає.
+  expiresAt        DateTime?            @map("expires_at") @db.Timestamptz
+
+  chat           Chat   @relation(fields: [chatId], references: [id])
+  predictedTopic Topic? @relation("predicted_topic", fields: [predictedTopicId], references: [id], onDelete: SetNull)
+  targetTopic    Topic? @relation("target_topic", fields: [targetTopicId], references: [id], onDelete: SetNull)
+
+  @@index([status, expiresAt])
+  @@map("move_suggestions")
+}
+
+model Reminder {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chatId           BigInt         @map("chat_id")
+  threadId         BigInt?        @map("thread_id")
+  sourceMessageId  BigInt?        @map("source_message_id")
+  creatorId        BigInt         @map("creator_id")
+  assigneeId       BigInt?        @map("assignee_id")
+  text             String
+  dueAt            DateTime       @map("due_at") @db.Timestamptz
+  status           ReminderStatus
+  origin           ReminderOrigin
+  jobId            String?        @map("job_id")
+  botMessageId     BigInt?        @map("bot_message_id")
+  repeatSent       Boolean        @default(false) @map("repeat_sent")
+  // T19.2: другий учасник домовленості – доставка згадує й його.
+  partnerId        BigInt?        @map("partner_id")
+  // T19.2, статус awaiting: від кого чекаємо згоди, на яке повідомлення і коли спитали.
+  awaitingFrom     BigInt?        @map("awaiting_from")
+  consentMessageId BigInt?        @map("consent_message_id")
+  consentAskedAt   DateTime?      @map("consent_asked_at") @db.Timestamptz
+  // T25: входження серії і його час за правилом. Відкладання змінює due_at, але не occurs_at –
+  // наступне входження рахується від правила.
+  seriesId         String?        @map("series_id") @db.Uuid
+  occursAt         DateTime?      @map("occurs_at") @db.Timestamptz
+  // T23: чат повідомлення доставки (bot_message_id), якщо це не група, – особисті виконавця.
+  deliveryChatId   BigInt?        @map("delivery_chat_id")
+  // Коли нагадування створено: за цим тижневий підсумок (T26) обирає нагадування тижня.
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  chat   Chat            @relation(fields: [chatId], references: [id])
+  series ReminderSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+
+  @@unique([seriesId, occursAt])
+  @@index([status, dueAt])
+  @@index([chatId, createdAt])
+  @@map("reminders")
+}
+
+/// Правило повторюваного нагадування (T25). Текст, виконавець і топік – у входженнях (`reminders`).
+model ReminderSeries {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chatId      BigInt         @map("chat_id")
+  creatorId   BigInt         @map("creator_id")
+  kind        RecurrenceKind
+  // 1 – пн … 7 – нд, лише для weekly.
+  weekday     Int?
+  // 1–31, лише для monthly; якщо в місяці менше днів – останній день місяця.
+  monthDay    Int?           @map("month_day")
+  hour        Int
+  minute      Int
+  // IANA-зона автора правила на момент створення.
+  timezone    String
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  // Скасована серія нових входжень не створює.
+  cancelledAt DateTime?      @map("cancelled_at") @db.Timestamptz
+
+  chat      Chat       @relation(fields: [chatId], references: [id])
+  reminders Reminder[]
+
+  @@map("reminder_series")
+}
+
+// Кого бот уже привітав у чаті (T20): одне тихе привітання на пару (чат, користувач).
+model ChatGreeting {
+  chatId    BigInt   @map("chat_id")
+  userId    BigInt   @map("user_id")
+  greetedAt DateTime @default(now()) @map("greeted_at") @db.Timestamptz
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, userId])
+  @@map("chat_greetings")
+}
+
+// T29: записи uk.whatsNew, уже оголошені в чаті (або позначені разом зі вступом T20.1).
+model ChatAnnouncement {
+  chatId      BigInt   @map("chat_id")
+  entryId     String   @map("entry_id")
+  announcedAt DateTime @default(now()) @map("announced_at") @db.Timestamptz
+
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, entryId])
+  @@map("chat_announcements")
+}
+
+enum ChatMemberSource {
+  // Адмін з getChatAdministrators (перевірка чатів на старті й щогодини).
+  admin
+  // Вступ: chat_member або сервісне new_chat_members.
+  join
+  // Підтверджено через getChatMember.
+  api
+
+  @@map("chat_member_source")
+}
+
+// T28: учасники чату, відомі не з повідомлень. Учасник – рядок без left_at або повідомлення
+// в messages, надіслане після останнього left_at. Без chat FK: адмінів чату без конфігу теж пишемо.
+model ChatMember {
+  chatId BigInt           @map("chat_id")
+  userId BigInt           @map("user_id")
+  source ChatMemberSource
+  seenAt DateTime         @default(now()) @map("seen_at") @db.Timestamptz
+  leftAt DateTime?        @map("left_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [tgId], onDelete: Cascade)
+
+  @@id([chatId, userId])
+  @@index([userId])
+  @@map("chat_members")
+}
+
+// Без тексту повідомлень – лише облік вартості й помилок.
+model LlmCall {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  purpose         LlmPurpose
+  model           String
+  inputTokens     Int        @default(0) @map("input_tokens")
+  outputTokens    Int        @default(0) @map("output_tokens")
+  cacheReadTokens Int        @default(0) @map("cache_read_tokens")
+  latencyMs       Int        @map("latency_ms")
+  error           String?
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("llm_calls")
+}

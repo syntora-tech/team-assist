@@ -1,0 +1,66 @@
+# Self-hosted deployment: Postgres → migrations → bot. The bot uses long polling, so no ports or domain.
+# Put secrets in .env next to this file (see .env.example) and your topics in config/topics.yaml.
+#   docker compose -f docker-compose.prod.yml up -d --build
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: teamassist
+      POSTGRES_DB: team_assist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U teamassist -d team_assist']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: build
+    command: ['pnpm', 'db:deploy']
+    environment:
+      DATABASE_URL: postgresql://teamassist:${POSTGRES_PASSWORD}@postgres:5432/team_assist
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  bot:
+    build:
+      context: .
+      target: runtime
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+      ALLOWED_CHAT_IDS: ${ALLOWED_CHAT_IDS:?set ALLOWED_CHAT_IDS in .env}
+      DATABASE_URL: postgresql://teamassist:${POSTGRES_PASSWORD}@postgres:5432/team_assist
+      # Optional: an empty value means the default from src/config/env.ts.
+      ADMIN_TG_IDS: ${ADMIN_TG_IDS:-}
+      BOT_NAME: ${BOT_NAME:-}
+      ORG_NAME: ${ORG_NAME:-}
+      ORG_DESCRIPTION: ${ORG_DESCRIPTION:-}
+      SUMMARY_TOPIC_KEY: ${SUMMARY_TOPIC_KEY:-}
+      MOVE_CONFIDENCE_THRESHOLD: ${MOVE_CONFIDENCE_THRESHOLD:-}
+      SUGGESTION_TTL_MIN: ${SUGGESTION_TTL_MIN:-}
+      SUGGESTION_COOLDOWN_MIN: ${SUGGESTION_COOLDOWN_MIN:-}
+      LLM_MODEL_FAST: ${LLM_MODEL_FAST:-}
+      LLM_MODEL_SMART: ${LLM_MODEL_SMART:-}
+      LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-}
+      MESSAGE_RETENTION_DAYS: ${MESSAGE_RETENTION_DAYS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
+      DIGEST_TIME: ${DIGEST_TIME:-}
+    volumes:
+      - ./config/topics.yaml:/app/config/topics.yaml:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 384m
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

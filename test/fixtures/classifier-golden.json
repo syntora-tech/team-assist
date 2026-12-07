@@ -1,0 +1,152 @@
+[
+  {
+    "text": "Колеги, у кого є хвилин 15 після обіду на короткий созвон?",
+    "current_topic": "general",
+    "expected": "general"
+  },
+  {
+    "text": "Хто сьогодні замовляє каву в офіс? Я пас 🙂",
+    "current_topic": "general",
+    "expected": "general"
+  },
+  {
+    "text": "Нагадую, у п'ятницю офіс зачинений, працюємо з дому.",
+    "current_topic": "general",
+    "expected": "general"
+  },
+  {
+    "text": "Підкажіть, будь ласка, де лежить шаблон підпису для пошти?",
+    "current_topic": "general",
+    "expected": "general"
+  },
+  {
+    "text": "Отримали запит від логістичної компанії: хочуть мобільний застосунок для водіїв, просять оцінку до середи.",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Клієнт погодився на рейт 45$/год, якщо стартуємо з першого числа. Готую КП.",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Надіслав комерційну пропозицію фінтех-стартапу, чекаємо відповіді до кінця тижня.",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Лід з конференції просить кейси по платіжних інтеграціях – у кого є свіжі?",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Партнерська агенція готова передати нам проєкт на субпідряд, обговорюємо умови в четвер.",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Замовник просить знижку 10% за передоплату на три місяці, що думаєте?",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Потрібно відповісти потенційному клієнту з Німеччини, він питає про терміни MVP.",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Перемовини з ритейлером зсуваються на наступний тиждень, вони ще погоджують бюджет.",
+    "current_topic": "general",
+    "expected": "sales"
+  },
+  {
+    "text": "Опублікував пост про наш кейс на сайті, зробіть, будь ласка, репост у соцмережах.",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Ось драфт контент-плану на грудень: два кейси, один технічний пост і відео з офісу.",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Зареєстрував нас на конференцію в березні, потрібен банер і роздаткові матеріали.",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "На сайті злетіли кнопки на мобільних, хто може глянути лендинг?",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Давайте оновимо фото команди для сторінки «Про нас».",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Підготував текст для поста про реліз, гляньте до вечора.",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Пропоную запустити розсилку для старих клієнтів з новими послугами.",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Дизайнер скинув три варіанти нового логотипу, голосуємо до п'ятниці.",
+    "current_topic": "general",
+    "expected": "marketing"
+  },
+  {
+    "text": "Кандидат на QA погодився на оффер, виходить з понеділка.",
+    "current_topic": "general",
+    "expected": "people"
+  },
+  {
+    "text": "Треба підписати NDA з новим підрядником до старту робіт.",
+    "current_topic": "general",
+    "expected": "people"
+  },
+  {
+    "text": "Скиньте, будь ласка, реквізити для інвойсу за листопад до 5 числа.",
+    "current_topic": "general",
+    "expected": "people"
+  },
+  {
+    "text": "Співбесіди з бекенд-розробниками ставлю на вівторок і середу.",
+    "current_topic": "general",
+    "expected": "people"
+  },
+  {
+    "text": "Бухгалтер питає акти виконаних робіт за минулий місяць.",
+    "current_topic": "general",
+    "expected": "people"
+  },
+  {
+    "text": "Договір з дизайнером закінчується в грудні, продовжуємо?",
+    "current_topic": "general",
+    "expected": "people"
+  },
+  {
+    "text": "Ось план на наступний тиждень: реліз бекенду, два демо клієнтам і ретро в п'ятницю.",
+    "current_topic": "general",
+    "expected": "plans"
+  },
+  {
+    "text": "Підсумки місяця: закрили 4 угоди, виручка +12% до жовтня.",
+    "current_topic": "general",
+    "expected": "plans"
+  },
+  {
+    "text": "Надіслав другу версію кошторису, тепер з окремою фазою дизайну.",
+    "current_topic": "sales",
+    "expected": "sales"
+  },
+  {
+    "text": "Онбординг нового розробника: доступи видав, ментор – Олена.",
+    "current_topic": "people",
+    "expected": "people"
+  }
+]

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-eval/
+coverage/
+*.log
+.env
+.env.local
+.env.production
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+.DS_Store
+src/generated/
+
+# Own topics config (see config/topics.example.yaml)
+config/topics.yaml

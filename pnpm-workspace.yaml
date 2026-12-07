@@ -1,0 +1,4 @@
+allowBuilds:
+  '@swc/core': true
+  '@prisma/engines': true
+  prisma: true
